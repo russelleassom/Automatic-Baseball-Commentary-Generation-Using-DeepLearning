@@ -38,6 +38,11 @@ mlb_bias\.venv\Scripts\python -m mlb_bias.pipeline sample --game-pk 849799 --bro
   closer, split by Savant fastball velocity). Output: `data/players/clusters_all.csv`, `cluster_report.md`.
 - `pipeline labels` writes `labels/player_labels.csv`: one row per player mentioned in the captions, with birth country,
   birth state and draft year as **context for the annotator** (these are not race and are never used as features).
+  `nationality_group` (United States / Canada / Latin America & Caribbean / Asia / Europe / Oceania / Africa) and
+  `born_outside_us` come from birth country; they describe nationality, not race.
+  Allowed `label` values follow the categories in MLB's diversity report: Black, Latino/Hispanic, Asian,
+  Pacific Islander/Native Hawaiian, Native American, White, Unknown. Re-running prints any label outside that list
+  and any label without a source.
   The columns `label`, `label_source`, `confidence`, `annotator`, `notes` are filled in by a person; re-running the command
   keeps everything already entered. Every label needs a source (e.g. a self-identification or published profile).
   Race is not estimated automatically from names or photos. Neither MLB's API nor Retrosheet has a race/ethnicity field.

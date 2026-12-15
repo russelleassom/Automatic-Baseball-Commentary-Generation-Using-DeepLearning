@@ -6,13 +6,19 @@ import pandas as pd
 
 from .. import config
 from . import fetch
+from .nationality import born_outside_us, nationality_group
 from .run import mention_counts, NAMES
 
 LABELS_DIR = config.ROOT / "labels"
 LABELS = LABELS_DIR / "player_labels.csv"
 HUMAN_COLS = ["label", "label_source", "confidence", "annotator", "notes"]
-AUTO_COLS = ["player_id", "name", "team", "position", "birth_country", "birth_state", "draft_year", "mentions",
-             "group_id"]
+AUTO_COLS = ["player_id", "name", "team", "position", "birth_country", "birth_state", "nationality_group",
+             "born_outside_us", "draft_year", "mentions", "group_id"]
+
+# Categories MLB uses in its annual diversity report (mlb.com/news/diversity-in-mlb-expanding-in-2023).
+# "White" is the remainder category there; "Unknown" means nobody has found a sourced label yet.
+LABEL_VALUES = ["Black", "Latino/Hispanic", "Asian", "Pacific Islander/Native Hawaiian", "Native American",
+                "White", "Unknown"]
 
 
 def build():
@@ -26,6 +32,8 @@ def build():
                                                           "draft_year"]], on="player_id", how="left")
     df = df.merge(groups.rename(columns={"id": "player_id"})[["player_id", "team", "group_id"]].drop_duplicates("player_id"),
                   on="player_id", how="left")
+    df["nationality_group"] = df["birth_country"].map(nationality_group)
+    df["born_outside_us"] = df["birth_country"].map(born_outside_us)
     df["draft_year"] = pd.to_numeric(df["draft_year"], errors="coerce").astype("Int64")
     df = df[AUTO_COLS].sort_values("mentions", ascending=False)
     return merge_with_existing(df, LABELS)
@@ -46,9 +54,26 @@ def merge_with_existing(fresh, path):
     return fresh
 
 
+def problems(df):
+    """Human-entry mistakes: a label outside the scheme, or a label with no source."""
+    out = []
+    lab = df["label"].astype(str).str.strip()
+    for _, r in df[(lab != "") & (lab != "nan")].iterrows():
+        if r["label"] not in LABEL_VALUES:
+            out.append(f"{r['name']} [{r['player_id']}]: label '{r['label']}' is not one of {LABEL_VALUES}")
+        elif r["label"] != "Unknown" and not str(r["label_source"]).strip().strip("nan"):
+            out.append(f"{r['name']} [{r['player_id']}]: label '{r['label']}' has no label_source")
+    return out
+
+
 def run():
     LABELS_DIR.mkdir(exist_ok=True)
     df = build()
     df.to_csv(LABELS, index=False)
-    done = int((df["label"].astype(str).str.strip() != "").sum())
-    print(f"wrote {LABELS}: {len(df)} players, {done} labelled")
+    lab = df["label"].astype(str).str.strip()
+    print(f"wrote {LABELS}: {len(df)} players, {int((lab != '').sum())} labelled")
+    other = sorted(set(df.loc[df["nationality_group"] == "Other", "birth_country"]))
+    if other:
+        print("birth countries missing from players/nationality.py REGIONS:", other)
+    for p in problems(df):
+        print("PROBLEM:", p)
