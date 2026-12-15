@@ -9,3 +9,6 @@
 
 **/__pycache__
 **/.idea
+# mlb_bias
+mlb_bias/data/
+.venv/

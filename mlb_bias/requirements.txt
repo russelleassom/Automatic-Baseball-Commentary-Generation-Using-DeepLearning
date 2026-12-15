@@ -1,0 +1,13 @@
+yt-dlp
+requests
+pandas
+numpy
+scikit-learn
+faster-whisper
+imageio-ffmpeg
+torch
+torchaudio
+speechbrain
+pytest
+yt-dlp-ejs
+soundfile
