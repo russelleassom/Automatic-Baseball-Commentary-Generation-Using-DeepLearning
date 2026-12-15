@@ -2,6 +2,7 @@
 
 YouTube's auto captions are 'rolling': each cue repeats the previous line and adds new words, and word-level
 timing is embedded as <00:00:01.234><c> word</c> tags. We use the word tags to rebuild one word list with times."""
+import html
 import re
 
 _TS = re.compile(r"(\d+):(\d\d):(\d\d)\.(\d{3})")
@@ -16,7 +17,7 @@ def _secs(ts):
 
 def parse_vtt(path):
     """Return a list of {start, word} in time order, de-duplicated."""
-    words, last_end = [], -1.0
+    words, last_end, pending_turn = [], -1.0, False
     lines = open(path, encoding="utf-8").read().splitlines()
     i = 0
     while i < len(lines):
@@ -37,7 +38,17 @@ def parse_vtt(path):
                 items += [(_secs(t), w.strip()) for t, w in _TAG.findall(ln)]
                 for t, w in items:
                     if w and t > last_end - 1e-6:
-                        words.append({"start": round(t, 2), "word": w}); last_end = t + 1e-3
+                        w = html.unescape(w)
+                        turn = w.startswith(">>")          # YouTube marks a change of speaker with ">>"
+                        if turn:
+                            w = w[2:].strip()
+                            pending_turn = True
+                        if not w:
+                            continue
+                        entry = {"start": round(t, 2), "word": w}
+                        if pending_turn:
+                            entry["turn"] = True; pending_turn = False
+                        words.append(entry); last_end = t + 1e-3
     return words
 
 

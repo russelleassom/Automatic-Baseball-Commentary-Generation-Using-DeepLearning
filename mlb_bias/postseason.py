@@ -85,14 +85,23 @@ def load_aliases():
     return json.load(open(ALIASES)) if ALIASES.exists() else {}
 
 
-def run(cookies, search_missing=True):
+def run(cookies, search_missing=True, refresh=False):
     games = mlb_api.get_schedule(config.SEASON, POST_TYPES)
     teams = {t["id"]: t for t in mlb_api.get_teams(config.SEASON)}
     print(f"{len(games)} postseason games in {config.SEASON}")
     team_ids = lambda g: (g["away_id"], g["home_id"])
     for g in games:                       # rosters for every game (cached)
         rosters.people_for_game(g["game_pk"], team_ids(g))
-    found, third, unmatched = find_videos(games, teams, search_missing)
+    vcache = config.DATA / "videos.json"
+    if vcache.exists() and not refresh:
+        d = json.load(open(vcache))
+        found = {int(k): v for k, v in d["found"].items()}
+        third = defaultdict(list, {int(k): v for k, v in d["third"].items()})
+        unmatched = d["unmatched"]
+        print("reusing cached video search (use --refresh to search again)")
+    else:
+        found, third, unmatched = find_videos(games, teams, search_missing)
+        json.dump({"found": found, "third": third, "unmatched": unmatched}, open(vcache, "w"))
     print(f"official videos found for {len(found)}/{len(games)} games")
 
     MENTIONS.mkdir(exist_ok=True)
@@ -111,6 +120,9 @@ def run(cookies, search_missing=True):
     for pk, ws in words.items():
         g = by_pk[pk]
         people = rosters.people_for_game(pk, team_ids(g))
+        have = {p["id"] for p in people}
+        for pid in {v for v in aliases.values() if v and v not in have}:   # confirmed aliases may point off-roster
+            people.append(dict(rosters.person(pid), in_game=False))
         ms = names.find_mentions(ws, people, common, aliases=aliases)
         with open(MENTIONS / f"{pk}.csv", "w", newline="") as f:
             w = csv.DictWriter(f, fieldnames=["time", "text", "match", "player_id", "name", "role", "team_id",

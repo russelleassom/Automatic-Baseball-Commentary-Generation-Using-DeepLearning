@@ -84,3 +84,19 @@ def game_people(game_pk):
                        "position": o["officialType"]})
     json.dump(people, open(cache, "w"))
     return people
+
+
+def person(pid):
+    """A single player by MLB id (cached). Used when a confirmed alias points at someone off the two rosters."""
+    cache = ROSTER_DIR / f"person_{pid}.json"
+    if cache.exists():
+        return json.load(open(cache))
+    x = _get(f"/v1/people/{pid}")["people"][0]
+    out = {"id": x["id"], "role": "player", "full_name": x["fullName"], "first": x.get("firstName", ""),
+           "last": x.get("lastName", ""), "use_name": x.get("useName", ""), "nick": x.get("nickName", ""),
+           "team_id": None, "position": x.get("primaryPosition", {}).get("abbreviation"),
+           "bats": x.get("batSide", {}).get("code"), "throws": x.get("pitchHand", {}).get("code"),
+           "height": x.get("height"), "weight": x.get("weight"), "birth_date": x.get("birthDate"),
+           "birth_country": x.get("birthCountry"), "debut": x.get("mlbDebutDate")}
+    json.dump(out, open(cache, "w"))
+    return out

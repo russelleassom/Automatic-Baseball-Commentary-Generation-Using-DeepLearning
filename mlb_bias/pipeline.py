@@ -51,7 +51,7 @@ def cmd_inventory(a):
 
 def cmd_postseason(a):
     from . import postseason
-    postseason.run(a.cookies, search_missing=not a.no_search)
+    postseason.run(a.cookies, search_missing=not a.no_search, refresh=a.refresh)
 
 
 def cmd_sample(a):
@@ -102,6 +102,7 @@ def main():
     i.set_defaults(fn=cmd_inventory)
     ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")
     ps.add_argument("--cookies", help="cookies.txt (YouTube login) for caption downloads")
+    ps.add_argument("--refresh", action="store_true", help="redo the YouTube video search instead of reusing videos.json")
     ps.add_argument("--no-search", action="store_true", help="skip per-game YouTube searches")
     ps.set_defaults(fn=cmd_postseason)
     s = sub.add_parser("sample")

@@ -69,3 +69,14 @@ def test_ordinary_words_and_bench_players_are_not_fuzzy_matched():
                "use_name": "Luke", "nick": "", "team_id": 1, "in_game": False}]
     assert not names.find_mentions(W("great support there"), people, common={})   # real English word
     assert not names.find_mentions(W("Adames steps in"), people, common={})        # only a bench player is close
+
+
+def test_alias_reject_and_confirm():
+    people = [{"id": 1, "role": "player", "full_name": "Jake Bauers", "first": "Jake", "last": "Bauers",
+               "use_name": "Jake", "nick": "", "team_id": 1, "in_game": True},
+              {"id": 2, "role": "player", "full_name": "Corbin Burnes", "first": "Corbin", "last": "Burnes",
+               "use_name": "Corbin", "nick": "", "team_id": None, "in_game": False}]
+    m = names.find_mentions(W("Burnes deals"), people, common={}, aliases={"burnes": 2})
+    # an exact last-name match on Burnes (id 2) wins before aliases are consulted
+    assert m and m[0]["player_id"] == 2
+    assert not names.find_mentions(W("Bowers walkoff"), people, common={}, aliases={"walkoff": None})
