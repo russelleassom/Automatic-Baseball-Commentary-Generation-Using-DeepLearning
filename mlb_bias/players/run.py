@@ -64,15 +64,11 @@ def report(hitters, hinfo, pitchers, mentions):
           "| group | players | caption mentions | avg mph | K% | BB% | WHIP | examples (most mentioned) |",
           "|---|---|---|---|---|---|---|---|"]
     pitchers = pitchers.assign(mentions=pitchers["id"].map(mentions).fillna(0).astype(int))
-    bands = [b for _, _, b in C.VELOCITY_BANDS] + ["no velocity data"]
-    for role in C.ROLES:
-        for band in bands:
-            m = pitchers[(pitchers["role"] == role) & (pitchers["velocity_band"] == band)]
-            if m.empty:
-                continue
-            ex = ", ".join(m.sort_values("mentions", ascending=False)["name"].head(4))
-            L.append(f"| {role}, {band} | {len(m)} | {m['mentions'].sum()} | {m['mph'].mean():.1f} | "
-                     f"{m['k_pct'].mean():.3f} | {m['bb_pct'].mean():.3f} | {m['whip'].mean():.2f} | {ex} |")
+    for grp in sorted(pitchers["group"].unique(), key=lambda g: (C.ROLES.index(g.split(",")[0]), g)):
+        m = pitchers[pitchers["group"] == grp]
+        ex = ", ".join(m.sort_values("mentions", ascending=False)["name"].head(4))
+        L.append(f"| {grp} | {len(m)} | {m['mentions'].sum()} | {m['mph'].mean():.1f} | "
+                 f"{m['k_pct'].mean():.3f} | {m['bb_pct'].mean():.3f} | {m['whip'].mean():.2f} | {ex} |")
     L += ["", f"{int(pitchers['low_sample'].sum())} pitchers threw under {C.MIN['pitcher']:.0f} innings (flagged low_sample).", ""]
 
     clustered = set(hitters["id"]) | set(pitchers["id"])

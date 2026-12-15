@@ -62,4 +62,4 @@ def test_pitcher_groups_combines_role_and_velocity():
                         {"id": 2, "position": "SS", "height_in": 72, "weight_lb": 190, "age": 28}])
     vel = pd.DataFrame([{"id": 1, "fastball_mph": 98.2}, {"id": 2, "fastball_mph": 80.0}])
     g = C.pitcher_groups(stats, ppl, vel)
-    assert list(g["id"]) == [1] and g.iloc[0]["group"] == "Closer, 95.5+ mph"
+    assert list(g["id"]) == [1] and g.iloc[0]["group"] == "Closer" and g.iloc[0]["velocity_band"] == "95.5+ mph"

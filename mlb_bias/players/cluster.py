@@ -65,7 +65,7 @@ def velocity_band(mph):
 
 
 def pitcher_groups(stats, ppl, velocity):
-    """One row per pitcher: role, fastball velocity band and the group formed by both."""
+    """One row per pitcher: role, fastball velocity band and the group (role + band; closers are a single group)."""
     d = stats.drop(columns=["age"], errors="ignore").merge(ppl, on="id", how="inner")
     d = d.merge(velocity[["id", "fastball_mph"]], on="id", how="left")
     ip, bf = innings(d["inningsPitched"]), _num(d["battersFaced"])
@@ -74,7 +74,8 @@ def pitcher_groups(stats, ppl, velocity):
     out["mph"] = d["fastball_mph"]
     out["role"] = [pitcher_role(gs, g, sv) for gs, g, sv in zip(out["gs"], out["g"], out["sv"])]
     out["velocity_band"] = out["mph"].map(velocity_band)
-    out["group"] = out["role"] + ", " + out["velocity_band"]
+    # closers are too few (39) to split further: one group. Starters and middle relievers are split by velocity band.
+    out["group"] = [r if r == "Closer" else f"{r}, {b}" for r, b in zip(out["role"], out["velocity_band"])]
     out["k_pct"], out["bb_pct"] = _num(d["strikeOuts"]) / bf, _num(d["baseOnBalls"]) / bf
     out["hr_9"], out["whip"] = _num(d["homeRuns"]) / ip * 9, _num(d["whip"])
     for c in ("height_in", "weight_lb", "age"):
