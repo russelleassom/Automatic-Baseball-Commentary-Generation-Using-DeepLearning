@@ -64,6 +64,30 @@ def cmd_labels(a):
     labels.run()
 
 
+def cmd_photos(a):
+    import pandas as pd
+    from .players import images
+    ids = pd.read_csv(config.ROOT / "labels" / "player_labels.csv")["player_id"]
+    df = images.fetch(ids)
+    print(f"photos for {len(df)} of {len(ids)} players -> {images.PHOTO_DIR}")
+
+
+def cmd_estimate(a):
+    from .players import estimate
+    df = estimate.run()
+    print(df["status"].value_counts().to_dict())
+    print("estimates ->", estimate.OUT)
+
+
+def cmd_validate(a):
+    from .players import validation
+    if a.make_sheet:
+        print(f"wrote {validation.make_sheet(a.n)} rows -> {validation.SHEET}")
+    else:
+        m = validation.write_report()
+        print(f"reviewed {m['n']} rows -> {validation.REPORT}")
+
+
 def cmd_sample(a):
     import csv as _csv
     from .transcribe import audio, asr, diarize, merge
@@ -116,6 +140,12 @@ def main():
     cl.set_defaults(fn=cmd_cluster)
     lb = sub.add_parser("labels", help="create/refresh the player labels file for human annotation")
     lb.set_defaults(fn=cmd_labels)
+    sub.add_parser("photos", help="download freely licensed player photos from Wikimedia Commons").set_defaults(fn=cmd_photos)
+    sub.add_parser("estimate", help="run the face model on the photos (estimates, not labels)").set_defaults(fn=cmd_estimate)
+    va = sub.add_parser("validate", help="blind review sheet for the model, then accuracy report")
+    va.add_argument("--make-sheet", action="store_true")
+    va.add_argument("--n", type=int, default=100)
+    va.set_defaults(fn=cmd_validate)
     ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")
     ps.add_argument("--cookies", help="cookies.txt (YouTube login) for caption downloads")
     ps.add_argument("--refresh", action="store_true", help="redo the YouTube video search instead of reusing videos.json")

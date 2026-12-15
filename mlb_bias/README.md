@@ -45,5 +45,17 @@ mlb_bias\.venv\Scripts\python -m mlb_bias.pipeline sample --game-pk 849799 --bro
   and any label without a source.
   The columns `label`, `label_source`, `confidence`, `annotator`, `notes` are filled in by a person; re-running the command
   keeps everything already entered. Every label needs a source (e.g. a self-identification or published profile).
-  Race is not estimated automatically from names or photos. Neither MLB's API nor Retrosheet has a race/ethnicity field.
+  Neither MLB's API nor Retrosheet has a race/ethnicity field.
+- **Model estimates of perceived race (leads, not labels).** MLB's own headshots are placeholders during the lockout, so
+  `pipeline photos` downloads freely licensed photos from Wikimedia Commons (found through Wikidata; licence and author go
+  in `data/players/photos.csv`; photos stay in git-ignored `data/headshots/`). `pipeline estimate` runs DeepFace's race
+  model (RetinaFace detector) on them and writes `data/players/estimates.csv`; `labels` copies the result into the
+  separate `model_estimate` / `model_confidence` columns, **never into `label`**. The model estimates how a face is
+  perceived, is least reliable for Latino/Hispanic and Asian, tends to answer "White" when unsure, and cannot represent
+  mixed heritage. Many Commons photos are action shots without a usable face, and players without a Commons photo get no estimate.
+- **Validating the model.** `pipeline validate --make-sheet` writes `labels/validation_sample.csv`: a shuffled, stratified
+  sample with the model's answer hidden. A reviewer fills `reviewer_label` and `reviewer_source` from sources, then
+  `pipeline validate` writes `labels/validation_report.md` (agreement, Black-vs-White agreement, confusion matrix,
+  agreement by confidence). Only use estimates for the comparisons where that report shows acceptable agreement, and
+  describe the variable as "perceived race" in any write-up.
 - The labels file is git-ignored by default; remove the line from `.gitignore` if you decide to track it.

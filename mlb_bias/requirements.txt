@@ -13,3 +13,6 @@ yt-dlp-ejs
 soundfile
 wordfreq
 tabulate
+deepface
+tf-keras
+pillow

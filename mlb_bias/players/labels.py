@@ -13,7 +13,8 @@ LABELS_DIR = config.ROOT / "labels"
 LABELS = LABELS_DIR / "player_labels.csv"
 HUMAN_COLS = ["label", "label_source", "confidence", "annotator", "notes"]
 AUTO_COLS = ["player_id", "name", "team", "position", "birth_country", "birth_state", "nationality_group",
-             "born_outside_us", "draft_year", "mentions", "group_id"]
+             "born_outside_us", "draft_year", "mentions", "group_id", "model_estimate", "model_confidence",
+             "photo_page", "photo_license"]
 
 # Categories MLB uses in its annual diversity report (mlb.com/news/diversity-in-mlb-expanding-in-2023).
 # "White" is the remainder category there; "Unknown" means nobody has found a sourced label yet.
@@ -32,6 +33,15 @@ def build():
                                                           "draft_year"]], on="player_id", how="left")
     df = df.merge(groups.rename(columns={"id": "player_id"})[["player_id", "team", "group_id"]].drop_duplicates("player_id"),
                   on="player_id", how="left")
+    est, photos = config.DATA / "players" / "estimates.csv", config.DATA / "players" / "photos.csv"
+    for c in ("model_estimate", "model_confidence", "photo_page", "photo_license"):
+        df[c] = ""
+    if est.exists() and photos.exists():     # model estimates are leads for the annotator, kept apart from `label`
+        e = pd.read_csv(est).query("status == 'ok'")[["player_id", "model_estimate", "confidence"]]
+        ph = pd.read_csv(photos)[["player_id", "page", "license"]]
+        df = df.drop(columns=["model_estimate", "model_confidence", "photo_page", "photo_license"])
+        df = df.merge(e.rename(columns={"confidence": "model_confidence"}), on="player_id", how="left") \
+               .merge(ph.rename(columns={"page": "photo_page", "license": "photo_license"}), on="player_id", how="left")
     df["nationality_group"] = df["birth_country"].map(nationality_group)
     df["born_outside_us"] = df["birth_country"].map(born_outside_us)
     df["draft_year"] = pd.to_numeric(df["draft_year"], errors="coerce").astype("Int64")
