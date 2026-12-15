@@ -41,9 +41,14 @@ def _height_inches(h):
 
 
 def people(ids, refresh=False):
-    """Position, height (in), weight (lb), age, handedness. Deliberately excludes birthplace and any demographic field."""
+    """Position, height (in), weight (lb), age, handedness, plus birthplace and draft year as CONTEXT columns.
+
+    The context columns are never clustering features and are not a measure of race: they only help whoever
+    fills in the labels file. (MLB's API has no race/ethnicity field; neither does Retrosheet.)"""
     cache = PLAYER_DIR / "people.csv"
     have = pd.read_csv(cache) if cache.exists() and not refresh else pd.DataFrame(columns=["id"])
+    if "birth_country" not in have.columns:      # cache from before these columns existed
+        have = pd.DataFrame(columns=["id"])
     need = sorted(set(map(int, ids)) - set(have["id"].astype(int)))
     rows = []
     for i in range(0, len(need), 100):
@@ -51,7 +56,9 @@ def people(ids, refresh=False):
             rows.append({"id": x["id"], "position": x.get("primaryPosition", {}).get("abbreviation"),
                          "height_in": _height_inches(x.get("height")), "weight_lb": x.get("weight"),
                          "age": x.get("currentAge"), "bats": x.get("batSide", {}).get("code"),
-                         "throws": x.get("pitchHand", {}).get("code")})
+                         "throws": x.get("pitchHand", {}).get("code"),
+                         "birth_country": x.get("birthCountry"), "birth_state": x.get("birthStateProvince"),
+                         "draft_year": x.get("draftYear")})
     out = pd.concat([have, pd.DataFrame(rows)], ignore_index=True) if rows else have
     out.to_csv(cache, index=False)
     return out

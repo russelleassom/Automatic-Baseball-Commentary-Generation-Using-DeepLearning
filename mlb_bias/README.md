@@ -32,3 +32,13 @@ mlb_bias\.venv\Scripts\python -m mlb_bias.pipeline sample --game-pk 849799 --bro
 ## Status
 - Only about 12 official 2026 postseason games exist as full YouTube uploads (plus about 13 hand-picked regular-season games).
 - Speaker labelling (3 clusters) is a rough first pass: it separates the main voices but makes boundary errors.
+
+## Player groups and labels
+- `pipeline cluster` groups hitters (5 k-means clusters on build + performance) and pitchers (starter / middle relief /
+  closer, split by Savant fastball velocity). Output: `data/players/clusters_all.csv`, `cluster_report.md`.
+- `pipeline labels` writes `labels/player_labels.csv`: one row per player mentioned in the captions, with birth country,
+  birth state and draft year as **context for the annotator** (these are not race and are never used as features).
+  The columns `label`, `label_source`, `confidence`, `annotator`, `notes` are filled in by a person; re-running the command
+  keeps everything already entered. Every label needs a source (e.g. a self-identification or published profile).
+  Race is not estimated automatically from names or photos. Neither MLB's API nor Retrosheet has a race/ethnicity field.
+- The labels file is git-ignored by default; remove the line from `.gitignore` if you decide to track it.

@@ -12,3 +12,6 @@
 # mlb_bias
 mlb_bias/data/
 .venv/
+
+# human-entered player labels (decide deliberately before tracking)
+mlb_bias/labels/

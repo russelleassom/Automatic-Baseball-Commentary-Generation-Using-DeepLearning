@@ -59,6 +59,11 @@ def cmd_cluster(a):
     run.run(a.k_hitters, a.refresh)
 
 
+def cmd_labels(a):
+    from .players import labels
+    labels.run()
+
+
 def cmd_sample(a):
     import csv as _csv
     from .transcribe import audio, asr, diarize, merge
@@ -109,6 +114,8 @@ def main():
     cl.add_argument("--k-hitters", type=int, help="number of hitter clusters (default 5)")
     cl.add_argument("--refresh", action="store_true", help="re-download stats")
     cl.set_defaults(fn=cmd_cluster)
+    lb = sub.add_parser("labels", help="create/refresh the player labels file for human annotation")
+    lb.set_defaults(fn=cmd_labels)
     ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")
     ps.add_argument("--cookies", help="cookies.txt (YouTube login) for caption downloads")
     ps.add_argument("--refresh", action="store_true", help="redo the YouTube video search instead of reusing videos.json")
