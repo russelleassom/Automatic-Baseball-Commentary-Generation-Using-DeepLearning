@@ -26,14 +26,26 @@ def stratified_sample(est, n=100, min_per=10, seed=0):
     return pd.concat(parts).sample(frac=1, random_state=seed)      # shuffled: order does not hint at the estimate
 
 
-def make_sheet(n=100):
+def birth_country_sample(est, lab, exclude, n=30, seed=0):
+    """Players born in Latin America / the Caribbean with a usable estimate, not already sampled. They are drawn by birth
+    region, not by the model's answer, so the sheet shows where the model puts players it may miss."""
+    ids = lab.loc[lab["nationality_group"] == "Latin America & Caribbean", "player_id"]
+    pool = est[(est["status"] == "ok") & est["player_id"].isin(ids) & ~est["player_id"].isin(exclude)]
+    return pool.sample(min(n, len(pool)), random_state=seed)
+
+
+def make_sheet(n=100, n_birth_country=30):
     est = pd.read_csv(config.DATA / "players" / "estimates.csv")
     photos = pd.read_csv(config.DATA / "players" / "photos.csv")
     lab = pd.read_csv(LABELS_DIR / "player_labels.csv")
-    s = stratified_sample(est, n)[["player_id"]].merge(photos[["player_id", "file", "page"]], on="player_id")
+    main = stratified_sample(est, n)[["player_id"]].assign(sample="model-stratified")
+    extra = birth_country_sample(est, lab, set(main["player_id"]), n_birth_country)[["player_id"]] \
+        .assign(sample="birth-country")
+    s = pd.concat([main, extra]).merge(photos[["player_id", "file", "page"]], on="player_id")
     s = s.merge(lab[["player_id", "name", "team", "birth_country"]], on="player_id", how="left")
     s["reviewer_label"], s["reviewer_source"], s["reviewer"] = "", "", ""
-    s[["player_id", "name", "team", "birth_country", "file", "page", "reviewer_label", "reviewer_source",
+    s = s.sample(frac=1, random_state=1)          # shuffle the two samples together
+    s[["player_id", "name", "team", "birth_country", "sample", "file", "page", "reviewer_label", "reviewer_source",
        "reviewer"]].to_csv(SHEET, index=False)
     return len(s)
 
@@ -51,6 +63,9 @@ def score(sheet, est):
         columns={"mean": "recall", "size": "n"})
     out["by_model_estimate"] = d.groupby("model_estimate")["correct"].agg(["mean", "size"]).rename(
         columns={"mean": "precision", "size": "n"})
+    if "sample" in d.columns:                      # the birth-country rows are oversampled, so report them apart
+        out["by_sample"] = d.groupby("sample")["correct"].agg(["mean", "size"]).rename(
+            columns={"mean": "agreement", "size": "n"})
     out["confusion"] = pd.crosstab(d["reviewer_label"], d["model_estimate"])
     bw = d[d["reviewer_label"].isin(["Black", "White"]) & d["model_estimate"].isin(["Black", "White"])]
     out["black_vs_white_accuracy"] = bw["correct"].mean() if len(bw) else None

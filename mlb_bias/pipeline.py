@@ -82,7 +82,7 @@ def cmd_estimate(a):
 def cmd_validate(a):
     from .players import validation
     if a.make_sheet:
-        print(f"wrote {validation.make_sheet(a.n)} rows -> {validation.SHEET}")
+        print(f"wrote {validation.make_sheet(a.n, a.n_birth_country)} rows -> {validation.SHEET}")
     else:
         m = validation.write_report()
         print(f"reviewed {m['n']} rows -> {validation.REPORT}")
@@ -145,6 +145,7 @@ def main():
     va = sub.add_parser("validate", help="blind review sheet for the model, then accuracy report")
     va.add_argument("--make-sheet", action="store_true")
     va.add_argument("--n", type=int, default=100)
+    va.add_argument("--n-birth-country", type=int, default=30, help="extra Latin America/Caribbean-born players")
     va.set_defaults(fn=cmd_validate)
     ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")
     ps.add_argument("--cookies", help="cookies.txt (YouTube login) for caption downloads")

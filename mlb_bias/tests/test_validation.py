@@ -30,3 +30,10 @@ def test_score_counts_only_reviewed_rows():
                         "confidence": [0.9, 0.7, 0.5, 0.5]})
     m, _ = validation.score(sheet, est)
     assert m["n"] == 2 and m["accuracy"] == 0.5 and m["black_vs_white_accuracy"] == 0.5
+
+
+def test_birth_country_sample_excludes_already_sampled_and_other_regions():
+    est = pd.DataFrame({"player_id": range(6), "status": "ok"})
+    lab = pd.DataFrame({"player_id": range(6), "nationality_group": ["Latin America & Caribbean"] * 4 + ["United States"] * 2})
+    s = validation.birth_country_sample(est, lab, exclude={0}, n=10)
+    assert set(s["player_id"]) == {1, 2, 3}
