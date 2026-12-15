@@ -12,3 +12,4 @@ pytest
 yt-dlp-ejs
 soundfile
 wordfreq
+tabulate
