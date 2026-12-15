@@ -54,19 +54,24 @@ def search(query, n=5):
     return [_slim(v, "search") for v in _run(["--flat-playlist", "--dump-json", f"ytsearch{n}:{query}"], timeout=120)]
 
 
-def has_captions(video_id):
-    """Return 'manual', 'auto' or 'none' for a video."""
-    rows = _run(["--skip-download", "--dump-json", f"https://www.youtube.com/watch?v={video_id}"], timeout=120)
+def caption_info(video_id, cookies=None):
+    """Which English caption tracks a video has: {'status': manual|auto|none|unknown, 'manual': [...], 'auto': [...]}.
+
+    Full extraction (unlike flat listings) needs a login on datacenter IPs, so pass a cookies.txt if YouTube asks."""
+    args = ["--skip-download", "--dump-json", "--js-runtimes", "node"]
+    if cookies:
+        args += ["--cookies", str(cookies)]
+    rows = _run([*args, f"https://www.youtube.com/watch?v={video_id}"], timeout=180)
     if not rows:
-        return "unknown"
+        return {"status": "unknown", "manual": [], "auto": []}
     v = rows[0]
-    subs = v.get("subtitles") or {}
-    auto = v.get("automatic_captions") or {}
-    if any(k.startswith("en") for k in subs):
-        return "manual"
-    if any(k.startswith("en") for k in auto):
-        return "auto"
-    return "none"
+    manual = sorted(k for k in (v.get("subtitles") or {}) if k.startswith("en"))
+    auto = sorted(k for k in (v.get("automatic_captions") or {}) if k.startswith("en"))
+    return {"status": "manual" if manual else "auto" if auto else "none", "manual": manual, "auto": auto}
+
+
+def has_captions(video_id, cookies=None):
+    return caption_info(video_id, cookies)["status"]
 
 
 def is_long_enough(v):
@@ -89,3 +94,23 @@ def gather(season, per_game_queries, pause=2.0):
         time.sleep(pause)
     return [v for v in seen.values()
             if str(v.get("upload_date") or str(season))[:4] >= str(season)]
+
+
+def download_captions(video_id, out_dir, cookies=None):
+    """Download the English auto/manual caption track as VTT. Returns the file path, or None."""
+    from pathlib import Path
+    out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    existing = sorted(out_dir.glob(f"{video_id}.en*.vtt"))
+    if existing:
+        return existing[0]
+    args = ["--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", "en.*", "--sub-format", "vtt",
+            "--js-runtimes", "node", "-o", str(out_dir / "%(id)s")]
+    if cookies:
+        args += ["--cookies", str(cookies)]
+    subprocess.run([sys.executable, "-m", "yt_dlp", "--no-warnings", "--ignore-errors", *args,
+                    f"https://www.youtube.com/watch?v={video_id}"], capture_output=True, text=True, timeout=300)
+    got = sorted(out_dir.glob(f"{video_id}.en*.vtt"))
+    for extra in got[1:]:   # keep one: prefer the plain 'en' track over 'en-orig'
+        pass
+    plain = [p for p in got if p.name == f"{video_id}.en.vtt"]
+    return (plain or got or [None])[0]

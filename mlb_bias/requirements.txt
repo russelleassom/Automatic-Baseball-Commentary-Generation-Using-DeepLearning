@@ -11,3 +11,4 @@ speechbrain
 pytest
 yt-dlp-ejs
 soundfile
+wordfreq

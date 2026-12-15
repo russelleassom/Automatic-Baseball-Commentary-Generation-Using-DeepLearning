@@ -28,7 +28,7 @@ def cmd_inventory(a):
         rows.append({**v, "game_pk": g["game_pk"], "game_date": g["date"],
                      "game_type": g["game_type"], "away": g["away"], "home": g["home"],
                      "channel_kind": official,
-                     "captions": youtube.has_captions(v["video_id"]) if a.check_captions else "unchecked"})
+                     "captions": youtube.has_captions(v["video_id"], a.cookies) if a.check_captions else "unchecked"})
         covered.add(g["game_pk"])
 
     out = config.INVENTORY_DIR / f"youtube_{a.season}.csv"
@@ -47,6 +47,11 @@ def cmd_inventory(a):
     print("\nBy channel kind:", dict(Counter(r["channel_kind"] for r in rows)))
     print("Captions:", dict(Counter(r["captions"] for r in rows)))
     print(f"\nWrote {out}")
+
+
+def cmd_postseason(a):
+    from . import postseason
+    postseason.run(a.cookies, search_missing=not a.no_search)
 
 
 def cmd_sample(a):
@@ -93,7 +98,12 @@ def main():
     i.add_argument("--season", type=int, default=config.SEASON)
     i.add_argument("--max-queries", type=int, default=0, help="per-game YouTube searches to run")
     i.add_argument("--check-captions", action="store_true")
+    i.add_argument("--cookies", help="cookies.txt, needed for --check-captions on cloud machines")
     i.set_defaults(fn=cmd_inventory)
+    ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")
+    ps.add_argument("--cookies", help="cookies.txt (YouTube login) for caption downloads")
+    ps.add_argument("--no-search", action="store_true", help="skip per-game YouTube searches")
+    ps.set_defaults(fn=cmd_postseason)
     s = sub.add_parser("sample")
     s.add_argument("--game-pk", required=True)
     s.add_argument("--season", type=int, default=config.SEASON)
