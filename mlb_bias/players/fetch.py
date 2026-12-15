@@ -55,3 +55,24 @@ def people(ids, refresh=False):
     out = pd.concat([have, pd.DataFrame(rows)], ignore_index=True) if rows else have
     out.to_csv(cache, index=False)
     return out
+
+
+def savant_velocity(season=None, refresh=False):
+    """Average fastball velocity per pitcher from Baseball Savant's pitch-arsenal leaderboard (one CSV download).
+
+    fastball_mph = four-seam speed, else sinker, else cutter (the pitcher's primary hard pitch). Pitchers with
+    fewer than 10 pitches of a type have no value for it."""
+    season = season or config.SEASON
+    cache = PLAYER_DIR / f"savant_velocity_{season}.csv"
+    if cache.exists() and not refresh:
+        return pd.read_csv(cache)
+    r = requests.get("https://baseballsavant.mlb.com/leaderboard/pitch-arsenals",
+                     params={"year": season, "min": 10, "type": "avg_speed", "hand": "", "csv": "true"},
+                     headers={"User-Agent": "Mozilla/5.0 (academic research script)"}, timeout=60)
+    r.raise_for_status()
+    from io import StringIO
+    df = pd.read_csv(StringIO(r.content.decode("utf-8-sig"))).rename(columns={"pitcher": "id"})
+    df["fastball_mph"] = df["ff_avg_speed"].fillna(df["si_avg_speed"]).fillna(df["fc_avg_speed"])
+    out = df[["id", "last_name, first_name", "ff_avg_speed", "si_avg_speed", "fc_avg_speed", "fastball_mph"]]
+    out.to_csv(cache, index=False)
+    return out

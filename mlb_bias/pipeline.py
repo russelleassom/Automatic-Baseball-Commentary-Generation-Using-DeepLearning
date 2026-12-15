@@ -56,7 +56,7 @@ def cmd_postseason(a):
 
 def cmd_cluster(a):
     from .players import run
-    run.run(a.k_hitters, a.k_pitchers, a.refresh)
+    run.run(a.k_hitters, a.refresh)
 
 
 def cmd_sample(a):
@@ -105,9 +105,8 @@ def main():
     i.add_argument("--check-captions", action="store_true")
     i.add_argument("--cookies", help="cookies.txt, needed for --check-captions on cloud machines")
     i.set_defaults(fn=cmd_inventory)
-    cl = sub.add_parser("cluster", help="group players by build and 2026 performance")
-    cl.add_argument("--k-hitters", type=int, help="force the number of hitter clusters (default: best silhouette)")
-    cl.add_argument("--k-pitchers", type=int, help="force the number of pitcher clusters")
+    cl = sub.add_parser("cluster", help="group hitters (k-means) and pitchers (role x velocity)")
+    cl.add_argument("--k-hitters", type=int, help="number of hitter clusters (default 5)")
     cl.add_argument("--refresh", action="store_true", help="re-download stats")
     cl.set_defaults(fn=cmd_cluster)
     ps = sub.add_parser("postseason", help="find videos, fetch captions, link player mentions for every 2026 postseason game")

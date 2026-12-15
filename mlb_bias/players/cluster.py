@@ -1,6 +1,6 @@
 """Group players by physical build and 2026 performance (k-means on standardised features).
 
-Hitters and pitchers are clustered separately because they are described by different statistics.
+Hitters are clustered (k-means). Pitchers are grouped by rule: role (starter / middle relief / closer) x fastball velocity band.
 Only height, weight, age and on-field statistics are used. No birthplace, name or demographic attribute is a feature."""
 import numpy as np
 import pandas as pd
@@ -9,9 +9,8 @@ from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
 HITTER_FEATURES = ["avg", "obp", "iso", "k_pct", "bb_pct", "hr_pa", "sb_600", "go_ao", "height_in", "weight_lb", "age"]
-PITCHER_FEATURES = ["k_pct", "bb_pct", "hr_9", "whip", "go_ao", "gs_share", "ip_per_g", "height_in", "weight_lb", "age"]
-MIN = {"hitter": 100, "pitcher": 20}        # PA / IP needed to define the clusters
-MIN_ASSIGN = {"hitter": 20, "pitcher": 5}   # smaller samples are assigned afterwards and flagged low_sample
+MIN = {"hitter": 100, "pitcher": 20.0}        # PA / IP needed to define the clusters
+MIN_ASSIGN = {"hitter": 20}   # smaller samples are assigned afterwards and flagged low_sample
 
 
 def _num(s):
@@ -40,19 +39,50 @@ def hitter_features(stats, ppl):
     return out.replace([np.inf, -np.inf], np.nan)
 
 
-def pitcher_features(stats, ppl):
+ROLES = ["Starter", "Middle relief", "Closer"]
+CLOSER_MIN_SAVES = 8          # 39 pitchers in 2026
+STARTER_MIN_GS_SHARE = 0.5    # started at least half of their appearances
+VELOCITY_BANDS = [(0, 93.0, "under 93 mph"), (93.0, 95.5, "93-95.4 mph"), (95.5, 200, "95.5+ mph")]
+HITTER_K = 5
+
+
+def pitcher_role(gs, g, sv):
+    """Starter / Closer / Middle relief from games started, appearances and saves.
+
+    Middle relief is every other reliever (setup men, long men, mop-up); there is no separate setup category."""
+    if g > 0 and gs / g >= STARTER_MIN_GS_SHARE:
+        return "Starter"
+    return "Closer" if sv >= CLOSER_MIN_SAVES else "Middle relief"
+
+
+def velocity_band(mph):
+    if mph is None or pd.isna(mph):
+        return "no velocity data"
+    for lo, hi, name in VELOCITY_BANDS:
+        if lo <= mph < hi:
+            return name
+    return "no velocity data"
+
+
+def pitcher_groups(stats, ppl, velocity):
+    """One row per pitcher: role, fastball velocity band and the group formed by both."""
     d = stats.drop(columns=["age"], errors="ignore").merge(ppl, on="id", how="inner")
+    d = d.merge(velocity[["id", "fastball_mph"]], on="id", how="left")
     ip, bf = innings(d["inningsPitched"]), _num(d["battersFaced"])
-    out = pd.DataFrame({"id": d["id"], "name": d["name"], "team": d["team"], "position": d["position"], "n": ip})
+    out = pd.DataFrame({"id": d["id"], "name": d["name"], "team": d["team"], "position": d["position"], "ip": ip})
+    out["g"], out["gs"], out["sv"] = _num(d["gamesPitched"]), _num(d["gamesStarted"]), _num(d["saves"])
+    out["mph"] = d["fastball_mph"]
+    out["role"] = [pitcher_role(gs, g, sv) for gs, g, sv in zip(out["gs"], out["g"], out["sv"])]
+    out["velocity_band"] = out["mph"].map(velocity_band)
+    out["group"] = out["role"] + ", " + out["velocity_band"]
     out["k_pct"], out["bb_pct"] = _num(d["strikeOuts"]) / bf, _num(d["baseOnBalls"]) / bf
-    out["hr_9"] = _num(d["homeRuns"]) / ip * 9
-    out["whip"] = _num(d["whip"])
-    out["go_ao"] = _num(d["groundOuts"]) / _num(d["airOuts"]).clip(lower=1)
-    g = _num(d["gamesPitched"]).clip(lower=1)
-    out["gs_share"], out["ip_per_g"] = _num(d["gamesStarted"]) / g, ip / g
+    out["hr_9"], out["whip"] = _num(d["homeRuns"]) / ip * 9, _num(d["whip"])
     for c in ("height_in", "weight_lb", "age"):
         out[c] = _num(d[c])
-    return out.replace([np.inf, -np.inf], np.nan)
+    out["low_sample"] = out["ip"] < MIN["pitcher"]
+    # real pitchers only: position players who pitched a blowout inning are left out unless they threw 20+ innings
+    keep = out["position"].isin(["P", "TWP"]) | (out["ip"] >= MIN["pitcher"])
+    return out[keep].replace([np.inf, -np.inf], np.nan)
 
 
 def choose_k(Z, ks=range(3, 8), min_share=0.05, seed=0):

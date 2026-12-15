@@ -35,3 +35,31 @@ def test_hitter_features_rates():
     ppl = pd.DataFrame([{"id": 1, "position": "SS", "height_in": 72, "weight_lb": 190, "age": 27}])
     f = C.hitter_features(stats, ppl).iloc[0]
     assert round(f["iso"], 3) == 0.2 and f["k_pct"] == 0.2 and f["sb_600"] == 60 and f["go_ao"] == 2 and f["age"] == 27
+
+
+def test_pitcher_roles():
+    assert C.pitcher_role(gs=25, g=30, sv=0) == "Starter"
+    assert C.pitcher_role(gs=0, g=60, sv=30) == "Closer"
+    assert C.pitcher_role(gs=0, g=60, sv=7) == "Middle relief"
+    assert C.pitcher_role(gs=4, g=30, sv=9) == "Closer"          # converted starter now closing
+    assert C.pitcher_role(gs=3, g=6, sv=0) == "Starter"          # exactly half of appearances
+
+
+def test_velocity_bands_edges():
+    assert C.velocity_band(92.99) == "under 93 mph" and C.velocity_band(93.0) == "93-95.4 mph"
+    assert C.velocity_band(95.4) == "93-95.4 mph" and C.velocity_band(95.5) == "95.5+ mph"
+    assert C.velocity_band(float("nan")) == "no velocity data"
+
+
+def test_pitcher_groups_combines_role_and_velocity():
+    stats = pd.DataFrame([{"id": 1, "name": "A", "team": "T", "inningsPitched": "60.1", "gamesPitched": 60,
+                           "gamesStarted": 0, "saves": 30, "battersFaced": 250, "strikeOuts": 80, "baseOnBalls": 20,
+                           "homeRuns": 5, "whip": "1.00", "age": 30},
+                          {"id": 2, "name": "PositionPlayer", "team": "T", "inningsPitched": "1.0", "gamesPitched": 1,
+                           "gamesStarted": 0, "saves": 0, "battersFaced": 4, "strikeOuts": 0, "baseOnBalls": 1,
+                           "homeRuns": 0, "whip": "2.00", "age": 28}])
+    ppl = pd.DataFrame([{"id": 1, "position": "P", "height_in": 75, "weight_lb": 220, "age": 31},
+                        {"id": 2, "position": "SS", "height_in": 72, "weight_lb": 190, "age": 28}])
+    vel = pd.DataFrame([{"id": 1, "fastball_mph": 98.2}, {"id": 2, "fastball_mph": 80.0}])
+    g = C.pitcher_groups(stats, ppl, vel)
+    assert list(g["id"]) == [1] and g.iloc[0]["group"] == "Closer, 95.5+ mph"
